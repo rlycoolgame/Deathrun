@@ -440,6 +440,7 @@ class DeathrunApp {
       vz: 0,
       yaw: 0, // 0 faces -Z
       camYaw: 0,
+      camPitch: 0.36,
       grounded: false,
       coyoteTimer: 0,
       jumpBufTimer: 0,
@@ -1563,6 +1564,7 @@ class DeathrunApp {
           vz: 0,
           yaw: 0,
           camYaw: 0,
+          camPitch: 0.36,
           grounded: true,
           coyoteTimer: 0,
           jumpBufTimer: 0,
@@ -1849,6 +1851,7 @@ class DeathrunApp {
       vz: 0,
       yaw: 0,
       camYaw: 0,
+      camPitch: 0.36,
       grounded: true,
       coyoteTimer: 0,
       jumpBufTimer: 0,
@@ -1897,14 +1900,9 @@ class DeathrunApp {
 
     const inp = this.input.pollRunnerInput();
 
-    // Update camera yaw from mouse/touch drag or Q/E
+    // Unrestricted 360-degree camera yaw + smooth vertical pitch
     r.camYaw += inp.yawDelta;
-
-    // Gentle auto-follow camera back toward facing forward (-Z) when running so iPad players never fight camera!
-    if (Math.abs(inp.yawDelta) < 0.001 && Math.hypot(inp.moveX, inp.moveY) > 0.25) {
-      r.camYaw *= Math.max(0, 1 - dt * 1.35);
-    }
-    r.camYaw = Math.max(-1.15, Math.min(1.15, r.camYaw));
+    r.camPitch = Math.max(-0.22, Math.min(1.18, r.camPitch + inp.pitchDelta));
 
     // During countdown, lock position at spawn
     if (this.match.phase === 'countdown') {
@@ -2392,11 +2390,12 @@ class DeathrunApp {
       return;
     }
 
-    // Runner or Spectator third-person follow camera
+    // Runner or Spectator 360-degree third-person orbit camera
     let targetX = this.runner.x;
     let targetY = this.runner.y;
     let targetZ = this.runner.z;
     let yaw = this.runner.camYaw;
+    let pitch = this.runner.camPitch;
 
     if (!this.runner.alive || !this.localRig) {
       // Spectate lead surviving runner
@@ -2411,25 +2410,33 @@ class DeathrunApp {
         targetY = lead.state.y;
         targetZ = lead.state.z;
         yaw = 0;
+        pitch = 0.38;
       } else {
         targetX = 0;
         targetY = 6;
         targetZ = this.course.plan.courseMidZ;
         yaw = 0;
+        pitch = 0.42;
       }
     }
 
-    const camDist = 9.2;
-    const camHeight = this.runner.isSliding ? 3.8 : 4.7;
-    const desiredX = targetX + Math.sin(yaw) * camDist;
-    const desiredY = Math.max(-5, targetY + camHeight);
-    const desiredZ = targetZ + Math.cos(yaw) * camDist;
+    const camDist = 9.4;
+    const horizDist = Math.cos(pitch) * camDist;
+    const vertDist = Math.sin(pitch) * camDist;
+    const lookYOffset = this.runner.isSliding ? 1.05 : 1.55;
+    const desiredX = targetX + Math.sin(yaw) * horizDist;
+    const desiredY = Math.max(-7, targetY + lookYOffset + vertDist);
+    const desiredZ = targetZ + Math.cos(yaw) * horizDist;
 
-    const smooth = Math.min(1, dt * 10);
+    const smooth = Math.min(1, dt * 14);
     this.camera.position.x += (desiredX - this.camera.position.x) * smooth;
     this.camera.position.y += (desiredY - this.camera.position.y) * smooth;
     this.camera.position.z += (desiredZ - this.camera.position.z) * smooth;
-    this.camera.lookAt(targetX, targetY + 1.4, targetZ - 3.5);
+    this.camera.lookAt(
+      targetX - Math.sin(yaw) * 1.2,
+      targetY + lookYOffset,
+      targetZ - Math.cos(yaw) * 1.2
+    );
   }
 
   // ==================== TRAPPER COOLDOWN UI & ROUND TIMER ====================

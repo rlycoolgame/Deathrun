@@ -99,6 +99,14 @@ export class InputController {
     if (this.elJoyKnob) {
       this.elJoyKnob.style.transform = 'translate(-50%, -50%)';
     }
+    if (this.elJoyBase) {
+      this.elJoyBase.classList.remove('active');
+      this.elJoyBase.style.left = '';
+      this.elJoyBase.style.top = '';
+      this.elJoyBase.style.right = '';
+      this.elJoyBase.style.bottom = '';
+      this.elJoyBase.style.transform = '';
+    }
   }
 
   _updateTouchVisibility() {
@@ -118,9 +126,10 @@ export class InputController {
     this.elSlideCdFill = slideCdFill;
     this.elSlideCdText = slideCdText;
 
-    // Virtual joystick pointer handling
+    // Dynamic floating virtual joystick: snaps to wherever the thumb lands!
     if (joyZone) {
       joyZone.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse') return;
         if (this.joyPointerId !== null) return;
         e.preventDefault();
         e.stopPropagation();
@@ -130,9 +139,23 @@ export class InputController {
           joyZone.setPointerCapture(e.pointerId);
         } catch (_) {}
 
-        const rect = joyBase.getBoundingClientRect();
-        this.joyOriginX = rect.left + rect.width * 0.5;
-        this.joyOriginY = rect.top + rect.height * 0.5;
+        // Place the joystick center right where the finger landed
+        const zoneRect = joyZone.getBoundingClientRect();
+        const halfBase = joyBase ? joyBase.offsetWidth * 0.5 : 64;
+        const relX = Math.max(halfBase, Math.min(zoneRect.width - halfBase, e.clientX - zoneRect.left));
+        const relY = Math.max(halfBase, Math.min(zoneRect.height - halfBase, e.clientY - zoneRect.top));
+
+        this.joyOriginX = zoneRect.left + relX;
+        this.joyOriginY = zoneRect.top + relY;
+
+        if (this.elJoyBase) {
+          this.elJoyBase.classList.add('active');
+          this.elJoyBase.style.left = `${relX}px`;
+          this.elJoyBase.style.top = `${relY}px`;
+          this.elJoyBase.style.right = 'auto';
+          this.elJoyBase.style.bottom = 'auto';
+          this.elJoyBase.style.transform = 'translate(-50%, -50%)';
+        }
         this._updateJoystick(e.clientX, e.clientY);
       });
 
@@ -151,6 +174,14 @@ export class InputController {
         this.joyMag = 0;
         if (this.elJoyKnob) {
           this.elJoyKnob.style.transform = 'translate(-50%, -50%)';
+        }
+        if (this.elJoyBase) {
+          this.elJoyBase.classList.remove('active');
+          this.elJoyBase.style.left = '';
+          this.elJoyBase.style.top = '';
+          this.elJoyBase.style.right = '';
+          this.elJoyBase.style.bottom = '';
+          this.elJoyBase.style.transform = '';
         }
       };
       joyZone.addEventListener('pointerup', endJoy);
@@ -345,11 +376,12 @@ export class InputController {
     }
 
     const keySprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    const autoTouchSprint = this.joyMag > 0.82 && this.joyY < -0.35;
+    const autoTouchSprint = this.joyMag > 0.82;
     const sprint = keySprint || this.touchSprintToggle || autoTouchSprint;
 
-    // Keyboard camera yaw rotate (Q/E)
-    let yawDelta = -this.camDeltaX * 0.0055;
+    // Full 360-degree camera yaw + vertical pitch
+    let yawDelta = -this.camDeltaX * 0.006;
+    const pitchDelta = this.camDeltaY * 0.0048;
     if (this.keys.has('KeyQ')) yawDelta += 0.04 * this.cameraSensitivity;
     if (this.keys.has('KeyE')) yawDelta -= 0.04 * this.cameraSensitivity;
 
@@ -361,7 +393,7 @@ export class InputController {
     this.camDeltaX = 0;
     this.camDeltaY = 0;
 
-    return { moveX, moveY, sprint, jump, slide, yawDelta };
+    return { moveX, moveY, sprint, jump, slide, yawDelta, pitchDelta };
   }
 
   pollTrapperInput() {
