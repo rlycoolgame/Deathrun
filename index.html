@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no"
+  />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Deathrun" />
+  <meta name="theme-color" content="#2a183a" />
+  <title>Deathrun - Toybox Sky Course</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="stylesheet" href="style.css" />
+  <!-- Supabase JS v2 (UMD build works cleanly on iPad Safari and GitHub Pages without a bundler) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
+</head>
+<body>
+  <div id="app">
+    <!-- Fullscreen 3D Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Persistent Top-Right Utility Strip (Audio Mute + Settings) visible in menus -->
+    <div id="global-bar">
+      <div id="backend-pill" class="toy-pill">Local Tab Mode</div>
+      <button id="btn-mute-global" class="toy-icon-btn" type="button" aria-label="Toggle Sound"></button>
+      <button id="btn-settings-global" class="toy-icon-btn" type="button" aria-label="Settings"></button>
+    </div>
+
+    <!-- SCREEN: MAIN MENU -->
+    <section id="screen-menu" class="screen active">
+      <div class="menu-wrap">
+        <div class="title-plaque">
+          <div class="title-kicker">MULTIPLAYER SKY COURSE</div>
+          <h1 class="game-title">DEATHRUN</h1>
+          <div class="title-sub">Sprint, Jump, and Slide past the Trapper!</div>
+        </div>
+
+        <div class="toy-card tilt-left menu-card">
+          <div class="player-greeting">
+            <span class="avatar-dot" id="menu-avatar-dot"></span>
+            <span>Playing as <strong id="menu-player-name">Player</strong></span>
+          </div>
+
+          <div class="menu-grid">
+            <button id="btn-nav-play" class="toy-btn btn-mint btn-lg" type="button">
+              <span class="btn-ico" data-icon="play"></span>
+              <span>Play</span>
+            </button>
+            <button id="btn-nav-host" class="toy-btn btn-yellow btn-lg" type="button">
+              <span class="btn-ico" data-icon="host"></span>
+              <span>Host Game</span>
+            </button>
+            <button id="btn-nav-code" class="toy-btn btn-lavender btn-lg" type="button">
+              <span class="btn-ico" data-icon="code"></span>
+              <span>Join by Code</span>
+            </button>
+            <button id="btn-nav-customize" class="toy-btn btn-pink btn-lg" type="button">
+              <span class="btn-ico" data-icon="customize"></span>
+              <span>Customize</span>
+            </button>
+          </div>
+
+          <div id="a2hs-tip" class="lavender-box a2hs-tip hidden">
+            <span class="btn-ico" data-icon="homeScreen"></span>
+            <div>
+              <strong>iPad Tip:</strong> Tap Safari's Share button and choose
+              <strong>Add to Home Screen</strong> for fullscreen play!
+            </div>
+          </div>
+
+          <div class="lavender-box controls-hint">
+            <strong>Desktop:</strong> WASD move, Space jump, Shift sprint, C or Left Ctrl slide, 1-8 traps.
+            <br />
+            <strong>iPad / Touch:</strong> Virtual joystick + Jump, Slide, Sprint, and tappable trap buttons.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN: PUBLIC SERVER BROWSER -->
+    <section id="screen-servers" class="screen">
+      <div class="toy-card tilt-right panel-card wide-card">
+        <div class="panel-header">
+          <button class="toy-btn btn-white btn-sm btn-back-menu" type="button">
+            <span class="btn-ico" data-icon="back"></span> Back
+          </button>
+          <h2>Public Servers</h2>
+          <button id="btn-refresh-servers" class="toy-btn btn-cyan btn-sm" type="button">
+            <span class="btn-ico" data-icon="refresh"></span> Refresh
+          </button>
+        </div>
+
+        <div id="server-status-msg" class="lavender-box status-note">
+          Looking for open rooms...
+        </div>
+
+        <div id="server-list" class="scroll-list"></div>
+
+        <div class="panel-footer">
+          <button id="btn-servers-to-host" class="toy-btn btn-yellow" type="button">
+            <span class="btn-ico" data-icon="host"></span> Host a Room
+          </button>
+          <button id="btn-servers-to-code" class="toy-btn btn-lavender" type="button">
+            <span class="btn-ico" data-icon="code"></span> Join by Code
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN: HOST GAME -->
+    <section id="screen-host" class="screen">
+      <div class="toy-card tilt-left panel-card">
+        <div class="panel-header">
+          <button class="toy-btn btn-white btn-sm btn-back-menu" type="button">
+            <span class="btn-ico" data-icon="back"></span> Back
+          </button>
+          <h2>Host a Room</h2>
+          <span></span>
+        </div>
+
+        <form id="form-host" class="form-stack" autocomplete="off">
+          <label class="field-label">
+            <span>Room Name</span>
+            <input
+              id="input-room-name"
+              class="toy-input"
+              type="text"
+              maxlength="28"
+              placeholder="Candy Dash Club"
+              autocorrect="off"
+              spellcheck="false"
+              required
+            />
+          </label>
+
+          <div class="field-row">
+            <label class="field-label">
+              <span>Max Players</span>
+              <select id="input-max-players" class="toy-input">
+                <option value="4">4 Players</option>
+                <option value="6">6 Players</option>
+                <option value="8" selected>8 Players</option>
+                <option value="10">10 Players</option>
+                <option value="12">12 Players</option>
+              </select>
+            </label>
+
+            <label class="field-label">
+              <span>Rounds</span>
+              <select id="input-rounds" class="toy-input">
+                <option value="3">3 Rounds</option>
+                <option value="5" selected>5 Rounds</option>
+                <option value="7">7 Rounds</option>
+                <option value="10">10 Rounds</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="field-label">
+            <span>Map</span>
+            <select id="input-map" class="toy-input">
+              <option value="random" selected>Random Each Round (All 5 Maps)</option>
+              <option value="candy_cloud">Candy Cloud Circuit</option>
+              <option value="lava_lollipop">Lava Lollipop Ridge</option>
+              <option value="windup_workshop">Windup Toy Workshop</option>
+              <option value="frosty_fizz">Frosty Fizz Peaks (Ice & Slide)</option>
+              <option value="crayon_canyon">Crayon Canyon</option>
+            </select>
+          </label>
+
+          <div class="field-label">
+            <span>Visibility</span>
+            <div class="toggle-pair">
+              <button id="btn-vis-public" class="toy-btn btn-mint active-choice" type="button">
+                <span class="btn-ico" data-icon="globe"></span> Public
+              </button>
+              <button id="btn-vis-private" class="toy-btn btn-white" type="button">
+                <span class="btn-ico" data-icon="lock"></span> Private (Code)
+              </button>
+            </div>
+          </div>
+
+          <div id="host-error" class="error-banner hidden"></div>
+
+          <button id="btn-create-room" class="toy-btn btn-yellow btn-lg full-width" type="submit">
+            Create Room
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- SCREEN: JOIN BY CODE -->
+    <section id="screen-code" class="screen">
+      <div class="toy-card tilt-right panel-card">
+        <div class="panel-header">
+          <button class="toy-btn btn-white btn-sm btn-back-menu" type="button">
+            <span class="btn-ico" data-icon="back"></span> Back
+          </button>
+          <h2>Join by Code</h2>
+          <span></span>
+        </div>
+
+        <form id="form-code" class="form-stack" autocomplete="off">
+          <div class="lavender-box">
+            Enter the 4 or 5 letter room code shared by your friend.
+          </div>
+
+          <label class="field-label">
+            <span>Room Code</span>
+            <input
+              id="input-join-code"
+              class="toy-input code-input"
+              type="text"
+              maxlength="5"
+              placeholder="ABCDE"
+              autocapitalize="characters"
+              autocorrect="off"
+              autocomplete="off"
+              spellcheck="false"
+              inputmode="text"
+              required
+            />
+          </label>
+
+          <div id="code-error" class="error-banner hidden"></div>
+
+          <button id="btn-submit-code" class="toy-btn btn-mint btn-lg full-width" type="submit">
+            Join Room
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- SCREEN: CHARACTER CUSTOMIZE -->
+    <section id="screen-customize" class="screen">
+      <div class="toy-card tilt-left panel-card wide-card">
+        <div class="panel-header">
+          <button class="toy-btn btn-white btn-sm btn-back-menu" type="button">
+            <span class="btn-ico" data-icon="back"></span> Back
+          </button>
+          <h2>Customize Runner</h2>
+          <span></span>
+        </div>
+
+        <div class="customize-layout">
+          <div class="preview-col">
+            <div class="preview-frame">
+              <canvas id="preview-canvas"></canvas>
+            </div>
+            <div class="pose-row">
+              <button class="toy-btn btn-white btn-xs pose-btn active-choice" data-pose="idle" type="button">Idle</button>
+              <button class="toy-btn btn-white btn-xs pose-btn" data-pose="run" type="button">Run</button>
+              <button class="toy-btn btn-white btn-xs pose-btn" data-pose="slide" type="button">Slide</button>
+              <button class="toy-btn btn-white btn-xs pose-btn" data-pose="celebrate" type="button">Win</button>
+            </div>
+          </div>
+
+          <div class="picker-col">
+            <label class="field-label">
+              <span>Player Name (letters & numbers)</span>
+              <input
+                id="input-player-name"
+                class="toy-input"
+                type="text"
+                maxlength="16"
+                placeholder="Runner"
+                autocorrect="off"
+                spellcheck="false"
+              />
+            </label>
+
+            <div class="field-label">
+              <span>Candy Body Color</span>
+              <div id="swatch-grid" class="swatch-grid"></div>
+            </div>
+
+            <label class="custom-color-row">
+              <span>Custom Color Picker</span>
+              <input id="input-custom-color" type="color" value="#ff6b9d" class="color-well" />
+            </label>
+
+            <button id="btn-save-customize" class="toy-btn btn-mint btn-lg full-width" type="button">
+              Save Look
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN: ROOM LOBBY -->
+    <section id="screen-lobby" class="screen">
+      <div class="toy-card tilt-right panel-card wide-card">
+        <div class="panel-header">
+          <button id="btn-leave-lobby" class="toy-btn btn-pink btn-sm" type="button">Leave</button>
+          <h2 id="lobby-room-name">Toybox Room</h2>
+          <div class="code-badge" id="lobby-code-badge" title="Room Code">ABCDE</div>
+        </div>
+
+        <div class="lobby-meta-row">
+          <div class="lavender-box meta-chip">
+            Map: <strong id="lobby-map-label">Random</strong>
+          </div>
+          <div class="lavender-box meta-chip">
+            Rounds: <strong id="lobby-rounds-label">5</strong>
+          </div>
+          <div class="lavender-box meta-chip">
+            Players: <strong id="lobby-count-label">1 / 8</strong>
+          </div>
+          <button id="btn-copy-code" class="toy-btn btn-cyan btn-sm" type="button">Copy Code</button>
+        </div>
+
+        <div id="lobby-player-list" class="scroll-list player-roster"></div>
+
+        <div id="lobby-notice" class="lavender-box status-note">
+          Need at least 2 players to start the match.
+        </div>
+
+        <div class="panel-footer">
+          <button id="btn-start-match" class="toy-btn btn-mint btn-lg full-width hidden" type="button" disabled>
+            Start Match (Need 2+ Players)
+          </button>
+          <div id="lobby-wait-text" class="wait-pill">Waiting for host to press Start...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- IN-GAME HUD (Translucent dark-plum boxes + warm yellow highlights) -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="hud-box hud-role" id="hud-role-box">
+          <span class="hud-label">ROLE</span>
+          <strong id="hud-role-text">RUNNER</strong>
+        </div>
+
+        <div class="hud-box hud-center">
+          <div class="hud-round" id="hud-round-text">ROUND 1 / 5</div>
+          <div class="hud-timer" id="hud-timer-text">90</div>
+          <div class="hud-map" id="hud-map-text">Candy Cloud Circuit</div>
+        </div>
+
+        <div class="hud-right-stack">
+          <div class="hud-box hud-alive">
+            <span class="hud-label">RUNNERS ALIVE</span>
+            <strong id="hud-alive-text">0 / 0</strong>
+          </div>
+          <div class="hud-mini-actions">
+            <button id="btn-hud-mute" class="hud-btn" type="button" aria-label="Toggle Sound"></button>
+            <button id="btn-hud-settings" class="hud-btn" type="button" aria-label="Settings"></button>
+            <button id="btn-hud-leave" class="hud-btn hud-btn-exit" type="button">Exit</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Runner Slide Cooldown + Status Banner -->
+      <div id="hud-runner-bar" class="hud-bottom-center hidden">
+        <div class="hud-box slide-meter-box">
+          <span class="hud-label">SLIDE (C / CTRL)</span>
+          <div class="slide-bar-track">
+            <div id="hud-slide-fill" class="slide-bar-fill"></div>
+          </div>
+          <span id="hud-slide-state" class="hud-yellow">READY</span>
+        </div>
+      </div>
+
+      <!-- Center Big Announcement Banner (Countdown / Trap Warnings / Eliminated) -->
+      <div id="hud-banner" class="hud-banner hidden">
+        <div id="hud-banner-title">GET READY</div>
+        <div id="hud-banner-sub">Sprint and slide to the finish!</div>
+      </div>
+
+      <!-- Trapper Controls Bar (Works on both iPad touch and Desktop clicks/1-8 keys) -->
+      <div id="trapper-panel" class="trapper-panel hidden">
+        <div class="trapper-cam-row">
+          <button id="btn-trap-pan-left" class="toy-btn btn-white btn-xs" type="button">Pan Start</button>
+          <button id="btn-trap-follow" class="toy-btn btn-yellow btn-xs active-choice" type="button">
+            Auto-Follow Leader: ON
+          </button>
+          <button id="btn-trap-pan-right" class="toy-btn btn-white btn-xs" type="button">Pan Finish</button>
+          <span class="trapper-tip">Tap a button, press 1-8, or tap a trap in 3D!</span>
+        </div>
+        <div id="trap-button-row" class="trap-button-row"></div>
+      </div>
+
+      <!-- iPad / Touch Runner Controls -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div id="joy-zone" class="joy-zone">
+          <div id="joy-base" class="joy-base">
+            <div id="joy-knob" class="joy-knob"></div>
+          </div>
+        </div>
+
+        <div class="touch-action-cluster">
+          <button id="btn-touch-sprint" class="touch-btn touch-sprint" type="button" aria-label="Sprint">
+            <span class="touch-ico" data-icon="sprint"></span>
+            <span class="touch-lbl">SPRINT</span>
+          </button>
+          <button id="btn-touch-slide" class="touch-btn touch-slide" type="button" aria-label="Slide">
+            <div id="touch-slide-cd" class="touch-cd-fill"></div>
+            <span class="touch-ico" data-icon="slide"></span>
+            <span class="touch-lbl">SLIDE</span>
+            <span id="touch-slide-cd-text" class="touch-cd-text"></span>
+          </button>
+          <button id="btn-touch-jump" class="touch-btn touch-jump" type="button" aria-label="Jump">
+            <span class="touch-ico" data-icon="jump"></span>
+            <span class="touch-lbl">JUMP</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: ROUND SCOREBOARD / MATCH WINNER -->
+    <div id="modal-scoreboard" class="modal-backdrop hidden">
+      <div class="toy-card tilt-left modal-card wide-card">
+        <div class="score-header">
+          <span class="btn-ico big-ico" data-icon="trophy"></span>
+          <h2 id="score-title">Round Complete!</h2>
+          <p id="score-subtitle" class="lavender-box">Runners reached the finish!</p>
+        </div>
+
+        <div id="score-list" class="scroll-list score-list"></div>
+
+        <div id="score-footer" class="panel-footer">
+          <div id="score-countdown" class="wait-pill">Next round starting in 5s...</div>
+          <button id="btn-play-again" class="toy-btn btn-mint btn-lg hidden" type="button">
+            Play Again
+          </button>
+          <button id="btn-back-lobby" class="toy-btn btn-yellow btn-lg hidden" type="button">
+            Back to Lobby
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: SETTINGS -->
+    <div id="modal-settings" class="modal-backdrop hidden">
+      <div class="toy-card tilt-right modal-card">
+        <div class="panel-header">
+          <h2>Settings</h2>
+          <button id="btn-close-settings" class="toy-btn btn-pink btn-sm" type="button">Done</button>
+        </div>
+
+        <div class="form-stack settings-scroll">
+          <label class="setting-row">
+            <span>Sound Effects</span>
+            <button id="btn-setting-sound" class="toy-btn btn-mint btn-sm" type="button">ON</button>
+          </label>
+
+          <label class="field-label">
+            <span>Graphics Quality</span>
+            <select id="setting-quality" class="toy-input">
+              <option value="auto">Auto (Adjusts for 60 FPS)</option>
+              <option value="high">High</option>
+              <option value="low">Low (Best for older iPads)</option>
+            </select>
+          </label>
+
+          <label class="field-label">
+            <span>Touch Control Size</span>
+            <select id="setting-touch-size" class="toy-input">
+              <option value="small">Compact</option>
+              <option value="medium">Medium</option>
+              <option value="large">Large</option>
+            </select>
+          </label>
+
+          <label class="field-label">
+            <span>Touch Joystick Position</span>
+            <select id="setting-joy-side" class="toy-input">
+              <option value="left">Left Side (Default)</option>
+              <option value="right">Right Side (Swapped)</option>
+            </select>
+          </label>
+
+          <label class="field-label">
+            <span>Camera Sensitivity (<strong id="setting-sens-val">1.0x</strong>)</span>
+            <input id="setting-sens" type="range" min="0.5" max="2.0" step="0.1" value="1.0" class="toy-range" />
+          </label>
+
+          <div class="lavender-box server-cfg-box">
+            <strong>Online Server (Supabase Realtime)</strong>
+            <p class="small-note">
+              Leave blank for Local Multi-Tab Mode, or paste your Supabase Project URL and public anon key for online play across iPad and desktop.
+            </p>
+            <input
+              id="setting-sb-url"
+              class="toy-input"
+              type="url"
+              placeholder="https://your-project.supabase.co"
+              autocorrect="off"
+              spellcheck="false"
+            />
+            <input
+              id="setting-sb-key"
+              class="toy-input"
+              type="text"
+              placeholder="Supabase anon public key"
+              autocorrect="off"
+              spellcheck="false"
+            />
+            <button id="btn-save-supabase" class="toy-btn btn-cyan btn-sm" type="button">
+              Save Server Connection
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: NOTICE / DISCONNECT POPUP -->
+    <div id="modal-notice" class="modal-backdrop hidden">
+      <div class="toy-card tilt-left modal-card narrow-card">
+        <h2 id="notice-title">Notice</h2>
+        <p id="notice-body" class="lavender-box">Connection updated.</p>
+        <button id="btn-notice-ok" class="toy-btn btn-yellow btn-lg full-width" type="button">OK</button>
+      </div>
+    </div>
+
+    <!-- OVERLAY: PORTRAIT WARNING DURING GAMEPLAY (iPad / Tablet friendly) -->
+    <div id="rotate-overlay" class="modal-backdrop hidden">
+      <div class="toy-card tilt-right modal-card narrow-card rotate-card">
+        <div class="rotate-ico" data-icon="rotateIpad"></div>
+        <h2>Rotate Your iPad</h2>
+        <p class="lavender-box">
+          Deathrun plays best in landscape mode so you have plenty of room to see incoming traps and slide!
+        </p>
+        <button id="btn-dismiss-rotate" class="toy-btn btn-white btn-sm" type="button">
+          Play in Portrait Anyway
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
