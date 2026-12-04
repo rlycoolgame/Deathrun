@@ -24,6 +24,10 @@ create index if not exists idx_rooms_public_updated
 create index if not exists idx_rooms_code
   on public.rooms (code);
 
+-- Grant table privileges to anonymous and authenticated Supabase API clients
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table public.rooms to anon, authenticated;
+
 -- Enable Row Level Security (RLS)
 alter table public.rooms enable row level security;
 
@@ -33,13 +37,15 @@ drop policy if exists "Anyone can create rooms" on public.rooms;
 drop policy if exists "Anyone can update rooms" on public.rooms;
 drop policy if exists "Anyone can delete rooms" on public.rooms;
 
--- Allow anonymous clients (using the Supabase anon key) to browse, create, update, and clean up rooms
+-- Allow anonymous clients (using the publishable/anon key) to browse, create, update, and clean up rooms
 create policy "Anyone can read rooms"
   on public.rooms for select
+  to anon, authenticated
   using (true);
 
 create policy "Anyone can create rooms"
   on public.rooms for insert
+  to anon, authenticated
   with check (
     char_length(name) between 1 and 32
     and char_length(code) between 4 and 5
@@ -47,11 +53,13 @@ create policy "Anyone can create rooms"
 
 create policy "Anyone can update rooms"
   on public.rooms for update
+  to anon, authenticated
   using (true)
   with check (true);
 
 create policy "Anyone can delete rooms"
   on public.rooms for delete
+  to anon, authenticated
   using (true);
 
 -- Optional helper function to prune stale rooms older than 45 seconds
