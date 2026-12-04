@@ -1,0 +1,25 @@
+{
+  "name": "Deathrun",
+  "short_name": "Deathrun",
+  "description": "Multiplayer toy-box 3D obstacle course game for desktop and iPad.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#74d0ff",
+  "theme_color": "#2a183a",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
