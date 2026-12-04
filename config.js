@@ -1,14 +1,20 @@
 // Deathrun Backend Configuration
-// Paste your Supabase Project URL and public anon key below for online multiplayer.
-// Leave them empty to test locally across multiple tabs in the same browser,
-// or enter them anytime from the in-game Settings -> Server Connection panel.
+// Public Supabase Project URL and publishable/anon key for online multiplayer.
+// You can also override these anytime from the in-game Settings -> Online Server panel.
 
 export const DEFAULT_CONFIG = {
-  SUPABASE_URL: '',
-  SUPABASE_ANON_KEY: '',
+  SUPABASE_URL: 'https://ocbvjjeexmmgrjsvyfwx.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_ngB39JiI3ddYNrXMUdSVWQ_kq4FRS7J',
 };
 
 const STORAGE_KEY = 'deathrun_supabase_cfg_v1';
+
+function normalizeProjectUrl(raw) {
+  return (raw || '')
+    .trim()
+    .replace(/\/rest\/v1\/?$/i, '')
+    .replace(/\/+$/, '');
+}
 
 export function getSupabaseConfig() {
   let saved = {};
@@ -18,7 +24,7 @@ export function getSupabaseConfig() {
   } catch (_) {
     saved = {};
   }
-  const url = (saved.url || DEFAULT_CONFIG.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const url = normalizeProjectUrl(saved.url || DEFAULT_CONFIG.SUPABASE_URL);
   const anonKey = (saved.anonKey || DEFAULT_CONFIG.SUPABASE_ANON_KEY || '').trim();
   return {
     url,
@@ -29,7 +35,7 @@ export function getSupabaseConfig() {
 
 export function saveSupabaseConfig(url, anonKey) {
   try {
-    const cleanUrl = (url || '').trim().replace(/\/+$/, '');
+    const cleanUrl = normalizeProjectUrl(url);
     const cleanKey = (anonKey || '').trim();
     if (!cleanUrl && !cleanKey) {
       localStorage.removeItem(STORAGE_KEY);
