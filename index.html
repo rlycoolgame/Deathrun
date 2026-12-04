@@ -65,6 +65,11 @@
             </button>
           </div>
 
+          <button id="btn-nav-solo" class="toy-btn btn-cyan btn-lg full-width" type="button">
+            <span class="btn-ico" data-icon="runner"></span>
+            <span>Solo Practice (Movement Test)</span>
+          </button>
+
           <div id="a2hs-tip" class="lavender-box a2hs-tip hidden">
             <span class="btn-ico" data-icon="homeScreen"></span>
             <div>
@@ -332,9 +337,16 @@
     <!-- IN-GAME HUD (Translucent dark-plum boxes + warm yellow highlights) -->
     <div id="hud" class="hidden">
       <div class="hud-top">
-        <div class="hud-box hud-role" id="hud-role-box">
-          <span class="hud-label">ROLE</span>
-          <strong id="hud-role-text">RUNNER</strong>
+        <div class="hud-left-stack">
+          <div class="hud-box hud-role" id="hud-role-box">
+            <span class="hud-label">ROLE</span>
+            <strong id="hud-role-text">RUNNER</strong>
+          </div>
+          <div id="hud-solo-actions" class="hud-solo-actions hidden">
+            <button id="btn-solo-respawn" class="hud-btn" type="button">Respawn</button>
+            <button id="btn-solo-nextmap" class="hud-btn" type="button">Next Map</button>
+            <button id="btn-solo-autotraps" class="hud-btn hud-btn-mint" type="button">Auto-Traps: ON</button>
+          </div>
         </div>
 
         <div class="hud-box hud-center">

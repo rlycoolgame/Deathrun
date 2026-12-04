@@ -462,6 +462,16 @@ class DeathrunApp {
     this.trapperAutoFollow = true;
     this.trapperPanHold = 0; // -1 | 0 | 1
 
+    // Solo practice / movement test state
+    this.solo = {
+      active: false,
+      mapIndex: 0,
+      autoTraps: true,
+      startSec: 0,
+      respawnTimer: null,
+      nextCourseTimer: null,
+    };
+
     // Net sync throttling
     this.lastNetSend = 0;
 
@@ -594,6 +604,26 @@ class DeathrunApp {
     click('btn-nav-customize', () => {
       this.showScreen('customize');
       this._initCustomizeScreen();
+    });
+    click('btn-nav-solo', () => {
+      this.startSoloPractice(0);
+    });
+
+    // Solo practice HUD buttons
+    click('btn-solo-respawn', () => {
+      if (this.solo.active) this._respawnSoloRunner();
+    });
+    click('btn-solo-nextmap', () => {
+      if (this.solo.active) this.startSoloPractice(this.solo.mapIndex + 1);
+    });
+    click('btn-solo-autotraps', () => {
+      if (!this.solo.active) return;
+      this.solo.autoTraps = !this.solo.autoTraps;
+      const b = document.getElementById('btn-solo-autotraps');
+      if (b) {
+        b.textContent = `Auto-Traps: ${this.solo.autoTraps ? 'ON' : 'OFF'}`;
+        b.classList.toggle('hud-btn-mint', this.solo.autoTraps);
+      }
     });
 
     // Back buttons
@@ -1399,6 +1429,10 @@ class DeathrunApp {
 
   _startRoundLocal(payload) {
     clearTimeout(this.match.roundEndTimer);
+    clearTimeout(this.solo.respawnTimer);
+    clearTimeout(this.solo.nextCourseTimer);
+    this.solo.active = false;
+    document.getElementById('hud-solo-actions').classList.add('hidden');
     document.getElementById('modal-scoreboard').classList.add('hidden');
 
     this.inGameplay = true;
@@ -1733,13 +1767,116 @@ class DeathrunApp {
     if (reason) this.showNotice('Back in Lobby', reason);
   }
 
+  startSoloPractice(mapIndex = 0) {
+    clearTimeout(this.match.roundEndTimer);
+    clearTimeout(this.solo.respawnTimer);
+    clearTimeout(this.solo.nextCourseTimer);
+    document.getElementById('modal-scoreboard').classList.add('hidden');
+
+    this.solo.active = true;
+    this.solo.mapIndex = ((mapIndex % MAP_LIST.length) + MAP_LIST.length) % MAP_LIST.length;
+    const mapObj = MAP_LIST[this.solo.mapIndex];
+    const seed = Math.floor(Math.random() * 2147483640) + 1;
+
+    this.inGameplay = true;
+    this.match.active = true;
+    this.match.phase = 'playing';
+    this.match.trapperId = null;
+    this.match.mapId = mapObj.id;
+    this.match.seed = seed;
+    this.solo.startSec = performance.now() / 1000;
+
+    // Hide menus, show HUD + Solo controls
+    document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
+    document.getElementById('global-bar').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('hud-runner-bar').classList.remove('hidden');
+    document.getElementById('trapper-panel').classList.add('hidden');
+    document.getElementById('hud-solo-actions').classList.remove('hidden');
+
+    const autoBtn = document.getElementById('btn-solo-autotraps');
+    if (autoBtn) {
+      autoBtn.textContent = `Auto-Traps: ${this.solo.autoTraps ? 'ON' : 'OFF'}`;
+      autoBtn.classList.toggle('hud-btn-mint', this.solo.autoTraps);
+    }
+
+    // Build course and spawn only local Runner
+    this._buildCourseScene(mapObj.id, seed);
+    if (this.localRig) {
+      this.scene.remove(this.localRig.root);
+      this.localRig = null;
+    }
+    if (this.trapperRig) {
+      this.scene.remove(this.trapperRig.root);
+      this.trapperRig = null;
+    }
+    for (const rem of this.remotePlayers.values()) {
+      this.scene.remove(rem.rig.root);
+    }
+    this.remotePlayers.clear();
+
+    this.localRig = createCharacterRig(this.profile.color);
+    this.scene.add(this.localRig.root);
+    this._respawnSoloRunner();
+
+    document.getElementById('hud-role-text').textContent = 'SOLO';
+    document.getElementById('hud-round-text').textContent = 'PRACTICE RUN';
+    document.getElementById('hud-map-text').textContent = mapObj.name;
+    document.getElementById('hud-alive-text').textContent = '1 / 1';
+    const timerEl = document.getElementById('hud-timer-text');
+    timerEl.classList.remove('urgent');
+    timerEl.textContent = '0.0s';
+
+    this.input.setRole('runner');
+    this.showBanner('SOLO PRACTICE', `${mapObj.name} - Try jumping, sprinting, and sliding!`, 2600);
+    this._checkOrientationOverlay();
+  }
+
+  _respawnSoloRunner() {
+    if (!this.course || !this.localRig) return;
+    clearTimeout(this.solo.respawnTimer);
+    const sx = 0;
+    const sy = this.course.spawnOrigin.y;
+    const sz = this.course.spawnOrigin.z;
+    this.solo.startSec = performance.now() / 1000;
+
+    Object.assign(this.runner, {
+      x: sx,
+      y: sy,
+      z: sz,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      yaw: 0,
+      camYaw: 0,
+      grounded: true,
+      coyoteTimer: 0,
+      jumpBufTimer: 0,
+      isSliding: false,
+      slideTimer: 0,
+      slideCooldown: 0,
+      forcedDuck: false,
+      alive: true,
+      hasFinished: false,
+      anim: 'idle',
+      knockbackLock: 0,
+    });
+    this.localRig.root.position.set(sx, sy, sz);
+    this.input.setRole('runner');
+    document.getElementById('hud-runner-bar').classList.remove('hidden');
+  }
+
   _exitGameplayToMenu() {
     clearTimeout(this.match.roundEndTimer);
+    clearTimeout(this.solo.respawnTimer);
+    clearTimeout(this.solo.nextCourseTimer);
     clearInterval(this._scoreInterval);
+    this.solo.active = false;
     this.match.active = false;
     this.inGameplay = false;
     this.input.setRole('none');
     document.getElementById('hud').classList.add('hidden');
+    document.getElementById('hud-solo-actions').classList.add('hidden');
     document.getElementById('modal-scoreboard').classList.add('hidden');
     this._loadBackgroundDiorama();
     this.showScreen('menu');
@@ -2054,8 +2191,19 @@ class DeathrunApp {
       r.hasFinished = true;
       r.anim = 'celebrate';
       sound.playWin();
-      this.showBanner('YOU FINISHED!', 'Runners win the round!', 3000);
       this.particles.emit(r.x, r.y + 1.4, r.z, 0xffd84d, 18, 7);
+
+      if (this.solo.active) {
+        const elapsedSec = (performance.now() / 1000 - this.solo.startSec).toFixed(1);
+        this.showBanner('COURSE CLEAR!', `Time: ${elapsedSec}s - Loading next map...`, 2200);
+        clearTimeout(this.solo.nextCourseTimer);
+        this.solo.nextCourseTimer = setTimeout(() => {
+          if (this.solo.active) this.startSoloPractice(this.solo.mapIndex + 1);
+        }, 2200);
+        return;
+      }
+
+      this.showBanner('YOU FINISHED!', 'Runners win the round!', 3000);
       this.net.broadcast('player_finished', {
         id: this.net.playerId,
         time: performance.now() / 1000 - this.match.roundStartTime,
@@ -2092,9 +2240,19 @@ class DeathrunApp {
     if (!this.runner.alive) return;
     this.runner.alive = false;
     this.runner.anim = 'eliminated';
-    this.match.eliminated.add(this.net.playerId);
     sound.playEliminated();
     this.particles.emit(this.runner.x, Math.max(-9, this.runner.y + 0.6), this.runner.z, 0xff6b9d, 16, 6);
+
+    if (this.solo.active) {
+      this.showBanner('RESPAWNING...', `Caught by: ${cause}`, 900);
+      clearTimeout(this.solo.respawnTimer);
+      this.solo.respawnTimer = setTimeout(() => {
+        if (this.solo.active) this._respawnSoloRunner();
+      }, 850);
+      return;
+    }
+
+    this.match.eliminated.add(this.net.playerId);
     this.showBanner('ELIMINATED!', `Caught by: ${cause}. Watching remaining runners...`, 3200);
     this.input.setRole('spectator');
     document.getElementById('hud-runner-bar').classList.add('hidden');
@@ -2122,6 +2280,7 @@ class DeathrunApp {
   // ==================== REMOTE PLAYER SYNC & INTERPOLATION ====================
 
   _broadcastLocalState(nowMs) {
+    if (this.solo.active) return;
     if (!this.inGameplay || this.match.trapperId === this.net.playerId) return;
     if (!this.localRig) return;
     if (nowMs - this.lastNetSend < 50) return; // ~20 Hz throttled updates for smooth Wi-Fi play
@@ -2277,6 +2436,26 @@ class DeathrunApp {
 
   _updateMatchClock(nowSec) {
     if (!this.inGameplay || !this.match.active) return;
+
+    if (this.solo.active) {
+      if (!this.runner.hasFinished) {
+        const el = Math.max(0, nowSec - this.solo.startSec);
+        document.getElementById('hud-timer-text').textContent = `${el.toFixed(1)}s`;
+      }
+      // Optionally auto-trigger nearby traps ahead of the player so they can practice dodging & sliding solo!
+      if (this.solo.autoTraps && this.course && this.runner.alive && !this.runner.hasFinished) {
+        for (const trap of this.course.traps) {
+          const distAhead = this.runner.z - trap.zMid;
+          if (distAhead > -2 && distAhead < 18 && trap.getCooldownRemaining(nowSec) <= 0) {
+            if (trap.trigger(nowSec)) {
+              sound.playTrapWarn();
+            }
+          }
+        }
+      }
+      return;
+    }
+
     const elapsed = nowSec - this.match.roundStartTime;
 
     if (this.match.phase === 'countdown') {
